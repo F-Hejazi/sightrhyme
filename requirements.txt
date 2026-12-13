@@ -8,6 +8,7 @@ opencv-python
 matplotlib
 tqdm
 huggingface_hub
+transformers
 # Added later in the project
 # dreamsim   (E2 baseline)
 # gradio     (demo)
