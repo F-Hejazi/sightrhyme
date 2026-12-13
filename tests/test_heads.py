@@ -19,7 +19,7 @@ def test_logits_follow_the_same_convention_as_evaluation():
     with torch.no_grad():
         logits = heads.head_scores(head, feats, rows)
         emb = head.embed(feats).numpy()
-    expected = evaluation.cosine_scores(emb, rows) / float(head.log_tau.exp())
+    expected = evaluation.cosine_scores(emb, rows) / float(head.log_tau.detach().exp())
     np.testing.assert_allclose(logits, expected, rtol=1e-4, atol=1e-5)
 
 
