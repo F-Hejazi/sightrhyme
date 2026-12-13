@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "matching": "exact match on the normalized factor name: lowercased, trimmed, internal whitespace collapsed",
+  "attributes": {
+    "overall": ["overall"],
+    "camera_distance": ["camera distance"],
+    "lighting_warmth": ["lighting warmth"],
+    "lighting_direction": ["lighting direction"],
+    "color_saturation": ["color saturation"]
+  },
+  "not_merged_synonyms": {
+    "_note": "Names with a similar meaning that we deliberately do NOT merge, to keep the label definition exact. Reported in the paper as a limitation and a possible extension.",
+    "camera_distance": ["camera framing distance", "framing tightness", "subject distance from camera"],
+    "lighting_warmth": ["lighting color temperature", "overall color warmth", "scene lighting warmth"],
+    "color_saturation": ["overall color saturation", "scene color saturation"]
+  }
+}

@@ -1,3 +1,6 @@
+# Operating system files
+.DS_Store
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
@@ -236,5 +239,4 @@ checkpoints/
 *.safetensors
 *.parquet
 # Secrets
-.env
 *.token

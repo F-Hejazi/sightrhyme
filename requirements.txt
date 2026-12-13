@@ -11,3 +11,5 @@ huggingface_hub
 # Added later in the project
 # dreamsim   (E2 baseline)
 # gradio     (demo)
+# Development
+pytest
