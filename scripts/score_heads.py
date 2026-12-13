@@ -19,6 +19,7 @@ import csv
 import json
 import re
 import sys
+import warnings
 from collections import defaultdict
 from pathlib import Path
 
@@ -83,7 +84,10 @@ def main() -> None:
         for a, seeds in by_attr.items():
             seed_means = [s.mean() for s in seeds]
             ci = evaluation.mean_ci(np.mean(seeds, axis=0), n_boot=args.n_boot)
-            hard = evaluation.mean_ci(np.nanmean(hard_items[(fs, head_name)][a], axis=0), n_boot=args.n_boot)
+            with warnings.catch_warnings():  # items where humans tie are NaN in every seed: excluded by design
+                warnings.simplefilter("ignore", category=RuntimeWarning)
+                hard_mean = np.nanmean(hard_items[(fs, head_name)][a], axis=0)
+            hard = evaluation.mean_ci(hard_mean, n_boot=args.n_boot)
             rows.append({"feature_set": fs, "head": head_name, "attribute": a, "n_seeds": len(seeds),
                          "agreement_seed_mean": round(float(np.mean(seed_means)), 4),
                          "agreement_seed_sd": round(float(np.std(seed_means)), 4),

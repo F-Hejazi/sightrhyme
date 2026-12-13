@@ -175,9 +175,11 @@ def main() -> None:
     parser.add_argument("--size", type=int, default=384)
     parser.add_argument("--threads", type=int, default=16)
     parser.add_argument("--batch-size", type=int, default=64)
+    parser.add_argument("--meta-dir", type=Path, default=Path("/content/openimages_meta"),
+                        help="where the Open Images CSVs are cached (local disk, re-downloadable)")
     args = parser.parse_args()
 
-    meta_dir = Path("/content/openimages_meta") if Path("/content").exists() else args.out_dir / "meta"
+    meta_dir = args.meta_dir
     download_metadata(meta_dir)
     labels, info = candidate_images(meta_dir)
     print(f"candidates: {len(labels)} validation images with rotation 0 and >=1 verified label")

@@ -82,7 +82,8 @@ def test_build_gallery_end_to_end(tmp_path, monkeypatch):
     monkeypatch.setattr(script, "save_standardization", lambda *a: None)
     from sightrhyme import features
     monkeypatch.setattr(features, "load_backbone", lambda device: (small_dinov2().to(device), "test"))
-    monkeypatch.setattr(sys, "argv", ["build", "--out-dir", str(out), "--n", "3", "--size", "64", "--threads", "2"])
+    monkeypatch.setattr(sys, "argv", ["build", "--out-dir", str(out), "--meta-dir", str(out / "meta"),
+                                      "--n", "3", "--size", "64", "--threads", "2"])
     script.main()
 
     gallery = json.loads((out / "gallery.json").read_text())
