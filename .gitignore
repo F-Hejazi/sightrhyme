@@ -221,3 +221,20 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- SightRhyme project rules ---
+# Data, features and model weights never go into git (large, and TPIPS images are license-restricted).
+data/
+features/
+outputs/
+checkpoints/
+*.tar
+*.npy
+*.npz
+*.pt
+*.pth
+*.safetensors
+*.parquet
+# Secrets
+.env
+*.token
