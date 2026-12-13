@@ -72,3 +72,16 @@ def test_paired_difference_is_tighter_than_separate_intervals():
     assert separate_a["ci_low"] < separate_b["ci_high"]  # separate intervals overlap
     with pytest.raises(ValueError):
         evaluation.paired_difference_ci(a, b[:10])
+
+
+def test_clustered_ci_is_wider_when_items_share_a_triplet():
+    rng = np.random.default_rng(3)
+    triplet_effect = rng.normal(0, 1, 200)
+    groups = np.repeat(np.arange(200), 5)                   # 5 items per triplet
+    values = triplet_effect[groups] + rng.normal(0, 0.1, 1000)
+    clustered = evaluation.clustered_mean_ci(values, groups, n_boot=2000)
+    naive = evaluation.mean_ci(values, n_boot=2000)
+    assert clustered["n_groups"] == 200 and clustered["n"] == 1000
+    assert (clustered["ci_high"] - clustered["ci_low"]) > 1.5 * (naive["ci_high"] - naive["ci_low"])
+    single = evaluation.clustered_mean_ci(values, np.arange(1000), n_boot=2000)
+    assert abs((single["ci_high"] - single["ci_low"]) - (naive["ci_high"] - naive["ci_low"])) < 0.02

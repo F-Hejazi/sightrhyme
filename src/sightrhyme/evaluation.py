@@ -107,3 +107,26 @@ def paired_difference_ci(a: np.ndarray, b: np.ndarray, **kwargs) -> dict:
     result = mean_ci(a - b, **kwargs)
     result["excludes_zero"] = result["ci_low"] > 0 or result["ci_high"] < 0
     return result
+
+
+def clustered_mean_ci(values: np.ndarray, groups: np.ndarray, n_boot: int = 10_000, seed: int = 0,
+                      level: float = 0.95) -> dict:
+    """Mean with a CI that resamples whole groups (triplets) instead of single items.
+
+    Needed when one triplet contributes several items (e.g. "roof shape" and "window
+    shape" on the same three images): those items are not independent, and
+    resampling them one by one would give falsely narrow intervals.
+    """
+    values = np.asarray(values, np.float64)
+    _, inverse = np.unique(groups, return_inverse=True)
+    sums = np.bincount(inverse, weights=values)
+    counts = np.bincount(inverse).astype(np.float64)
+    rng = np.random.default_rng(seed)
+    boots = np.empty(n_boot)
+    for start in range(0, n_boot, 1000):
+        idx = rng.integers(0, len(sums), size=(min(1000, n_boot - start), len(sums)))
+        boots[start:start + len(idx)] = sums[idx].sum(1) / counts[idx].sum(1)
+    alpha = (1 - level) / 2
+    return {"mean": float(values.mean()), "ci_low": float(np.quantile(boots, alpha)),
+            "ci_high": float(np.quantile(boots, 1 - alpha)), "n": len(values), "n_groups": len(sums),
+            "excludes_zero": bool(np.quantile(boots, alpha) > 0 or np.quantile(boots, 1 - alpha) < 0)}

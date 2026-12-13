@@ -125,3 +125,26 @@ def standardize(matrix: np.ndarray, fit_rows: np.ndarray) -> np.ndarray:
     mean = matrix[fit_rows].mean(0)
     std = matrix[fit_rows].std(0)
     return (matrix - mean) / np.maximum(std, 1e-6)
+
+
+def load_keyword_items(label_dir: str | Path, cache: FeatureCache, split: str, pattern: str) -> ItemSet:
+    """Items for every factor whose normalized name matches a regex (e.g. all '... shape' factors).
+
+    Unlike load_items, one triplet can contribute several items ("roof shape" and
+    "window shape" on the same images), so statistics must resample by triplet.
+    """
+    import re
+
+    regex = re.compile(pattern)
+    split_ids = set(json.loads((REPO_ROOT / "configs" / "splits.json").read_text())["splits"][split])
+    ids, rows, q = [], [], []
+    for official in ("train", "val", "test"):
+        for t in labels.load_split(Path(label_dir) / f"{official}_split.jsonl"):
+            if t.triplet_id not in split_ids:
+                continue
+            for name in sorted(t.factors):
+                if regex.search(name):
+                    ids.append(t.triplet_id)
+                    rows.append([cache.row[f"{t.triplet_id}_{k}.png"] for k in range(3)])
+                    q.append(t.factors[name])
+    return ItemSet(split, pattern, ids, np.array(rows, np.int64).reshape(-1, 3), np.array(q, np.float64).reshape(-1, 3))
