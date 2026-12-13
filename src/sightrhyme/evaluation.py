@@ -76,8 +76,13 @@ def _bootstrap_means(values: np.ndarray, n_boot: int, seed: int, chunk: int = 10
     out = []
     for start in range(0, n_boot, chunk):
         idx = rng.integers(0, n, size=(min(chunk, n_boot - start), n))
-        out.append(np.nanmean(values[idx], axis=1))
-    return np.concatenate(out)
+        sample = values[idx]
+        valid = (~np.isnan(sample)).sum(axis=1)
+        # A resample can, rarely, contain only NaNs (tiny inputs); it has no mean and is dropped.
+        means = np.where(valid > 0, np.nansum(sample, axis=1) / np.maximum(valid, 1), np.nan)
+        out.append(means)
+    means = np.concatenate(out)
+    return means[~np.isnan(means)]
 
 
 def mean_ci(values: np.ndarray, n_boot: int = 10_000, seed: int = 0, level: float = 0.95) -> dict:
