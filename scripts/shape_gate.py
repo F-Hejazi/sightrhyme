@@ -11,6 +11,8 @@ head and raw DINOv2 cosine. The shape head is also scored on the four attributes
 
 Usage (CPU is fine, ~10-20 min; GPU ~1 min)
   python scripts/shape_gate.py --label-dir /content/drive/MyDrive/sightrhyme/labels
+  # final test evaluation of the already-trained shape heads (no training, no selection):
+  python scripts/shape_gate.py --label-dir ... --evaluate-only --split test
 """
 
 from __future__ import annotations
@@ -49,22 +51,33 @@ def main() -> None:
     parser.add_argument("--seeds", nargs="+", type=int, default=[0, 1, 2])
     parser.add_argument("--max-epochs", type=int, default=40)
     parser.add_argument("--n-boot", type=int, default=10_000)
+    parser.add_argument("--split", choices=["val", "test"], default="val")
+    parser.add_argument("--evaluate-only", action="store_true", help="load saved shape heads instead of training")
     args = parser.parse_args()
+    if args.split == "test" and not args.evaluate_only:
+        raise SystemExit("training selects on validation; use --evaluate-only with --split test")
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     cache = data.load_feature_cache(args.features)
     train = data.load_keyword_items(args.label_dir, cache, "train", PATTERN)
-    val = data.load_keyword_items(args.label_dir, cache, "val", PATTERN)
-    val_attrs = data.load_items(args.label_dir, cache, "val")
+    val = data.load_keyword_items(args.label_dir, cache, args.split, PATTERN)  # the split we evaluate on
+    val_attrs = data.load_items(args.label_dir, cache, args.split)
     print(f"device {device} | shape items: train {len(train.q)} ({len(set(train.triplet_ids))} triplets), "
-          f"val {len(val.q)} ({len(set(val.triplet_ids))} triplets)")
+          f"{args.split} {len(val.q)} ({len(set(val.triplet_ids))} triplets)")
 
     matrix = data.standardize(data.feature_matrix(cache, "F3"), data.train_image_rows(cache))
     features = torch.as_tensor(matrix, dtype=torch.float32, device=device)
 
+    best_cfg, shape_runs = None, []
+    if args.evaluate_only:
+        paths_ = sorted((args.heads_dir / "runs").glob("F3__shape__s*.pt"))
+        if not paths_:
+            raise SystemExit("no saved shape heads; run without --evaluate-only on validation first")
+        shape_runs = [load_head(p, device) for p in paths_]
+        best_cfg = heads.TrainConfig(**torch.load(paths_[0], map_location="cpu")["info"]["config"])
     # Sweep (seed 0), then the chosen config with every seed.
-    best_cfg, best_val = None, -1.0
-    for lr, dropout in itertools.product(GRID["lr"], GRID["dropout"]):
+    best_val = -1.0
+    for lr, dropout in ([] if args.evaluate_only else itertools.product(GRID["lr"], GRID["dropout"])):
         cfg = heads.TrainConfig(lr=lr, dropout=dropout, max_epochs=args.max_epochs, seed=0)
         _, info = heads.train_head(features, [train], [val], cfg)
         print(f"  sweep lr={lr:g} dropout={dropout:g}: val {info['best_val_agreement']:.3f} "
@@ -72,8 +85,7 @@ def main() -> None:
         if info["best_val_agreement"] > best_val:
             best_cfg, best_val = cfg, info["best_val_agreement"]
 
-    shape_runs = []
-    for seed in args.seeds:
+    for seed in ([] if args.evaluate_only else args.seeds):
         cfg = heads.TrainConfig(**{**best_cfg.__dict__, "seed": seed})
         head, info = heads.train_head(features, [train], [val], cfg)
         torch.save({"state_dict": head.state_dict(), "in_dim": features.shape[1], "feature_set": "F3",
@@ -114,18 +126,20 @@ def main() -> None:
         "shape_head_on_attributes": {a: float(seed_mean_agreement(shape_runs, s).mean()) for a, s in val_attrs.items()},
         "gate_passed": bool(passed),
     }
-    out = args.heads_dir / "shape_gate_val.json"
+    report["split"] = args.split
+    out = args.heads_dir / f"shape_gate_{args.split}.json"
     out.write_text(json.dumps(report, indent=1) + "\n")
 
     s = report["shape_head"]
-    print(f"\nValidation, shape items (n={len(val.q)}, {report['n_val_triplets']} triplets)")
+    print(f"\n{args.split}, shape items (n={len(val.q)}, {report['n_val_triplets']} triplets)")
     print(f"  shape head      {s['mean']:.3f} [{s['ci_low']:.3f}, {s['ci_high']:.3f}]   "
           f"human {report['human_reference']:.3f} | oracle {report['oracle']:.3f}")
     for name, c in comparisons.items():
         print(f"  vs {name:16s} {report['references'][name]:.3f}  diff {c['mean']:+.3f} [{c['ci_low']:+.3f}, {c['ci_high']:+.3f}]")
     print("  shape head on the four attributes: "
           + ", ".join(f"{a}={v:.3f}" for a, v in report["shape_head_on_attributes"].items()))
-    print(f"\nGATE {'PASSED' if passed else 'NOT PASSED'} (shape head vs pooled head, triplet-clustered 95% CI)")
+    label = "GATE" if args.split == "val" else "Test check of the gate comparison:"
+    print(f"\n{label} {'PASSED' if passed else 'NOT PASSED'} (shape head vs pooled head, triplet-clustered 95% CI)")
     print(f"Wrote {out}")
 
 
