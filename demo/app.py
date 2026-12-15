@@ -111,7 +111,7 @@ def main() -> None:
     parser.add_argument("--share", action="store_true", help="public link (needed in Colab)")
     args = parser.parse_args()
     engine = Engine(args.gallery, args.heads_dir)
-    build_ui(engine).launch(share=args.share)
+    build_ui(engine).launch(share=args.share, allowed_paths=[str(args.gallery)])
 
 
 if __name__ == "__main__":
